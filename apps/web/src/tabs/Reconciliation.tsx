@@ -1,9 +1,10 @@
 import { WarningList } from "../WarningList";
 import { useRef, useState } from "react";
-import { api, type AssetSummary, type Issue, type RegisterFile, type Run, type RunSummary } from "../api";
+import { api, type AssetSummary, type Issue, type MovementMatch, type RegisterFile, type Run, type RunSummary } from "../api";
 import { BreakTable } from "../breaks";
 import {
   Addr,
+  Badge,
   Button,
   Empty,
   ErrorNote,
@@ -16,6 +17,7 @@ import {
   StatusBadge,
   TableWrap,
   TemplateLink,
+  Tx,
   Units,
   inputClass,
   localToIso,
@@ -185,6 +187,84 @@ function Registers({ asset, files, onChange }: { asset: AssetSummary; files: Reg
   );
 }
 
+const MATCHES_PAGE_SIZE = 100;
+
+function MatchedMovements({ matches }: { matches: MovementMatch[] }) {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(matches.length / MATCHES_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const slice = matches.slice(safePage * MATCHES_PAGE_SIZE, (safePage + 1) * MATCHES_PAGE_SIZE);
+
+  return (
+    <Section
+      title={`Matched movements (${matches.length})`}
+      aside={
+        <Button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {open ? "Hide" : "Show"}
+        </Button>
+      }
+    >
+      {open &&
+        (matches.length === 0 ? (
+          <p className="text-[13px] text-muted">No matched movements in this run.</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <TableWrap>
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Journal ref</th>
+                    <th>Ledger event</th>
+                    <th>Transaction</th>
+                    <th>Matched by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {slice.map((m, idx) => (
+                    <tr key={`${m.ref}-${m.eventId}-${idx}`}>
+                      <td className="num font-medium">{m.ref}</td>
+                      <td className="num text-[13px] text-muted">{m.eventId}</td>
+                      <td>
+                        <Tx hash={m.txHash} />
+                      </td>
+                      <td>
+                        {m.by === "tx_hash" ? (
+                          <Badge tone="ok">tx_hash</Badge>
+                        ) : (
+                          <Badge tone="warn">attributes</Badge>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
+            {pageCount > 1 && (
+              <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                <span>
+                  Page {safePage + 1} of {pageCount}
+                </span>
+                <div className="flex gap-2">
+                  <Button type="button" disabled={safePage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={safePage >= pageCount - 1}
+                    onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+    </Section>
+  );
+}
+
 export function Reconciliation({ asset, onChange }: { asset: AssetSummary; onChange: () => void }) {
   const [selected, setSelected] = useState<number | undefined>();
   const [showImport, setShowImport] = useState(false);
@@ -318,6 +398,8 @@ export function Reconciliation({ asset, onChange }: { asset: AssetSummary; onCha
               <BreakTable assetId={asset.id} breaks={r.breaks} onChange={refresh.bind(null, r.id)} />
             )}
           </Section>
+
+          {r.movement && <MatchedMovements matches={r.movement.matches ?? []} />}
 
           <Section
             title="Positions"
