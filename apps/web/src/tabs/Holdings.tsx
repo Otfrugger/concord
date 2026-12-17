@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { api, type AssetSummary, type Holdings as HoldingsData } from "../api";
+import { downloadCsv, serializeCsv } from "../csv";
 import {
   Addr,
   Badge,
+  Button,
   Empty,
   ErrorNote,
   Field,
@@ -19,6 +21,19 @@ import {
   when,
 } from "../ui";
 
+export function holdingsToCsv(holders: HoldingsData["holders"]): string {
+  return serializeCsv(
+    ["address", "units", "share", "status", "off_register"],
+    holders.map((h) => [
+      h.address,
+      h.units,
+      `${h.share.toFixed(2)}%`,
+      h.status ?? "not_seen",
+      h.ignored ? "yes" : "no",
+    ]),
+  );
+}
+
 export function Holdings({ asset }: { asset: AssetSummary }) {
   const [asOf, setAsOf] = useState("");
   const query = asOf ? `?asOf=${encodeURIComponent(localToIso(asOf))}` : "";
@@ -28,10 +43,23 @@ export function Holdings({ asset }: { asset: AssetSummary }) {
   );
   return (
     <div className="flex flex-col gap-6">
-      <div className="max-w-xs">
-        <Field label="As of" hint={`Empty shows the latest indexed ledger. ${LOCAL_TIME_HINT}`}>
-          <input type="datetime-local" value={asOf} onChange={(e) => setAsOf(e.target.value)} className={inputClass} />
-        </Field>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="max-w-xs">
+          <Field label="As of" hint={`Empty shows the latest indexed ledger. ${LOCAL_TIME_HINT}`}>
+            <input type="datetime-local" value={asOf} onChange={(e) => setAsOf(e.target.value)} className={inputClass} />
+          </Field>
+        </div>
+        {data && data.holders.length > 0 && (
+          <Button
+            type="button"
+            onClick={() => {
+              const stamp = (data.asOf ?? "latest").replace(/[:.]/g, "-");
+              downloadCsv(`${asset.code}-holdings-${stamp}.csv`, holdingsToCsv(data.holders));
+            }}
+          >
+            Download CSV
+          </Button>
+        )}
       </div>
       {error && <ErrorNote message={error} />}
       {loading && !data && <Skeleton rows={8} />}
