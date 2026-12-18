@@ -83,6 +83,8 @@ export interface AuthConfig {
   ephemeral: boolean;
   networks: Network[];
   defaultNetwork: Network;
+  /** The operator's "whom to ask for a reset link" text, or null when not configured. Plain text. */
+  passwordHelp: string | null;
 }
 
 export type Role = "owner" | "member";
@@ -114,6 +116,17 @@ export interface Candidate {
 export interface Issue {
   line: number;
   message: string;
+}
+
+export interface ImportedInstruction {
+  ref: string;
+  type: "authorize" | "freeze" | "unfreeze" | "clawback";
+  account: string;
+  issuedAt: string;
+  approvedBy?: string | null;
+  units?: string | null;
+  reason?: string | null;
+  matched?: boolean;
 }
 
 export interface RegisterFile {
@@ -159,6 +172,15 @@ export interface Overview {
   assets: AssetSummary[];
 }
 
+export interface BreakHistoryEntry {
+  status: "open" | "acknowledged" | "resolved";
+  note: string;
+  author: string;
+  at: string;
+  stale?: boolean;
+  fingerprint?: string;
+}
+
 export interface Break {
   scope: string;
   type: string;
@@ -182,6 +204,7 @@ export interface Break {
   noteAuthor: string | null;
   noteAt: string | null;
   noteStale: boolean;
+  history?: BreakHistoryEntry[];
 }
 
 export interface RunLine {
@@ -193,6 +216,13 @@ export interface RunLine {
   chainStatus: string | null;
   registerStatus: string | null;
   matched: boolean;
+}
+
+export interface MovementMatch {
+  ref: string;
+  eventId: string;
+  txHash: string;
+  by: "tx_hash" | "attributes";
 }
 
 export interface Run {
@@ -218,7 +248,14 @@ export interface Run {
     breakCount: number;
   };
   lines: RunLine[];
-  movement: { from: string | null; to: string; events: number; entries: number; matched: number } | null;
+  movement: {
+    from: string | null;
+    to: string;
+    events: number;
+    entries: number;
+    matched: number;
+    matches?: MovementMatch[];
+  } | null;
   breaks: Break[];
   openBreaks: number;
 }
